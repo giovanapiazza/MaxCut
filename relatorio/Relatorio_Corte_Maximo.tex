@@ -1,0 +1,178 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,booktabs}
+\usepackage[margin=20mm]{geometry}
+\usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\newcommand{\autorum}{Giovana Costa Piazza}
+\newcommand{\autordois}{Rodrigo Chaves}
+\begin{document}
+\begin{center}
+{\small UNIPAMPA -- Campus Bagé \\ Engenharia de Computação -- Problemas e Algoritmos}\par\vspace{4mm}
+{\LARGE\bfseries Maximum Cut}\par
+{\large Implementação, análise de custo e validação}\par\vspace{3mm}
+\autorum{} e \autordois
+\end{center}
+
+
+\section{Problema e implementação}
+\subsection{Definição e classificação}
+A entrada é um grafo simples não direcionado $G=(V,E)$, com $n=|V|\ge 1$,
+$m=|E|$ e peso inteiro $w_{uv}\ge 0$ por aresta, codificado em binário.
+Definimos $W=\sum_{\{u,v\}\in E}w_{uv}$. Para $x\in\{0,1\}^n$, os
+dois lados são $S=\{v:x_v=0\}$ e $V\setminus S$. O programa admite
+lado vazio, de modo que também representa grafos com um vértice. O valor é
+\[
+C(x)=\sum_{\{u,v\}\in E} w_{uv}[x_u\ne x_v].
+\]
+Na versão de otimização, busca-se $x^*$ tal que $C(x^*)=\mathrm{OPT}
+=\max_x C(x)$. Na versão de decisão, dado também um limiar inteiro $K$,
+pergunta-se se existe $x$ com $C(x)\ge K$.
+
+\textbf{Decisão em NP.} A atribuição $x$ é um certificado com $n$ bits.
+Verificar seu formato e calcular a soma de pesos das arestas cortadas requer
+$O(n+m)$ operações elementares sobre os dados. Com pesos em binário,
+as somas e a comparação com $K$ têm custo polinomial no tamanho em bits.
+
+\textbf{Decisão NP-completa.} O Simple Max-Cut de decisão é NP-completo
+\cite{gjs}. Na redução, copiamos $V$, $E$ e $K$ e damos peso 1 a cada aresta.
+Para toda partição, a soma de pesos coincide com o número de arestas
+cortadas no grafo original. Assim, a resposta é preservada nos dois sentidos
+e a transformação é polinomial. A versão de otimização é NP-difícil porque
+obter o ótimo permite compará-lo com $K$ e responder à versão de decisão.
+
+\textbf{Relação com P.} P reúne problemas de decisão resolvíveis em tempo
+polinomial. NP reúne os que admitem certificados verificáveis em tempo
+polinomial. Um algoritmo polinomial para a versão de decisão implicaria
+$P=NP$. Essa classificação diz respeito ao problema. As ordens das próximas
+seções descrevem o trabalho executado por estas implementações.
+
+\subsection{Enumeração exata por código de Gray}
+Trocar os nomes dos lados conserva o corte. Fixamos $x_0=0$ e avaliamos
+$N=2^{n-1}$ atribuições para os demais vértices. A máscara Gray
+$g_i=i\oplus(i\gg1)$ percorre todas essas configurações, começando pela
+máscara zero. Entre $g_{i-1}$ e $g_i$ muda só o bit do 1 menos significativo
+de $i$. No código, \verb|(i & -i).bit_length()| dá o índice $v$ desse
+vértice. Se antes da troca uma aresta incidente tem os dois extremos no
+mesmo lado, ela entra no corte e soma $w$. Caso contrário, sai e subtrai $w$.
+
+\subsection{Guloso com busca local 1-flip}
+A fase gulosa embaralha os vértices. Para cada vértice, ela soma o peso
+de suas ligações com vizinhos já atribuídos a cada lado e o coloca onde
+corta a maior soma. Empates usam o gerador pseudoaleatório. A segunda fase
+armazena, para cada vértice, o ganho da troca, dado por
+\[
+g(v)=\sum_{u:x_u=x_v} w_{uv}-\sum_{u:x_u\ne x_v}w_{uv},
+\]
+com as somas sobre vizinhos de $v$. Em cada rodada, o código embaralha a
+ordem e examina os $n$ ganhos. Ao executar uma troca com $g(v)>0$,
+inverte o ganho do próprio vértice. Para cada vizinho, soma $2w$ se os
+extremos passam a ficar juntos e subtrai $2w$ se passam a ficar separados.
+Uma rodada sem troca encerra a busca.
+
+\subsection{Arquivos do projeto}
+
+O arquivo \texttt{maxcut.py} contém as implementações e o verificador.
+O \texttt{testes.py} reúne a validação automatizada. O script
+\texttt{experimentos.py} prepara a comparação e gera CSV. O arquivo
+\path{resultados_exemplo.csv} contém uma saída de exemplo gerada com
+limite de 20 s para o algoritmo exato. O \texttt{README.md}
+descreve os arquivos e o comando de validação.
+
+\section{Correção, custo e validação}
+\subsection{Correção e custo do exato}
+\textbf{Correção.}
+O corte inicial vale zero. O incremento mantém correto o
+valor a cada passo porque somente arestas incidentes a $v$ mudam sua
+contribuição. O código registra a melhor máscara visitada e a decodifica ao
+final. Como a enumeração completa contém um representante de cada par de
+partições complementares, o melhor valor ao concluir é ótimo. Uma
+interrupção fornece a melhor solução visitada até aquele ponto.
+
+Consideramos operações em palavras capazes de conter índices, máscaras e
+valores acumulados. Em Python, inteiros muito grandes têm custo dependente
+da quantidade de dígitos. A contagem abaixo mede operações nesse modelo e
+explicita o trabalho nas listas de adjacência.
+
+A inicialização grava $n$ lados. Para cada transição, identificar $v_i$,
+alterar seu lado e comparar o valor com o recorde custa trabalho constante
+no modelo. O laço de atualização visita exatamente $d(v_i)$ vizinhos.
+A máscara só é atualizada quando há recorde, e a checagem amortizada do
+tempo ocorre a cada 4096 transições. Decodificar a máscara final custa
+$\Theta(n)$. Logo, para uma execução completa,
+\[
+T_{\mathrm{Gray}}(G)=\Theta\!\left(n+\sum_{i=1}^{N-1}(1+d(v_i))\right)
+=\Theta\!\left(n+N+\sum_{v=1}^{n-1}2^{n-1-v}d(v)\right).
+\]
+A segunda igualdade decorre de $v$ trocar quando $i=2^{v-1}(2j+1)$
+com $1\le i<N$, exatamente $2^{n-1-v}$ vezes. Assim,
+$T_{\mathrm{Gray}}=O(2^n(1+\Delta))$, em que $\Delta$ é o grau máximo.
+No grafo completo, todas as transições visitam $n-1$ vizinhos e obtemos
+$\Theta(n2^n)$ no pior caso sobre grafos de $n$ vértices. Mesmo sem arestas,
+o laço completo custa $\Theta(2^n)$. A enumeração básica usada nos testes
+monta $n$ rótulos e percorre $m$ arestas em cada partição, com custo
+$\Theta(2^n(n+m))$. A adjacência custa $\Theta(n+m)$ tempo e espaço,
+e o exato usa $O(n)$ de memória adicional no modelo.
+
+\subsection{Garantia e custo da heurística}
+\textbf{Terminação e garantia.} Cada troca melhora o corte em ao menos
+uma unidade, pois os pesos são inteiros, e o corte é limitado por $W$.
+Na última rodada, $g(v)\le0$ para todos os vértices. A soma dos ganhos
+conta cada aresta interna com $+2w$ e cada aresta cortada com $-2w$.
+Portanto, $2W-4C\le0$, donde $C\ge W/2\ge\mathrm{OPT}/2$.
+Para maximização, isso é fator 2 (ou fração garantida $1/2$).
+A fase gulosa já alcança $W/2$, pois cada aresta entra na comparação quando
+seu segundo extremo é processado, e escolher a maior das duas somas corta
+pelo menos metade do peso então revelado. A busca local busca melhorar esse
+corte mantendo a garantia.
+
+A construção embaralha $n$ índices, visita $n$ vértices e percorre
+as $2m$ entradas da adjacência. Inicializar os ganhos repete a varredura
+das $2m$ entradas. As duas etapas somam $\Theta(n+m)$.
+
+Na busca, sejam $R$ as rodadas executadas, contando a última sem trocas,
+$F$ o número de trocas e $u_j$ o vértice da troca $j$. Cada rodada paga
+$\Theta(n)$ pelo embaralhamento e pela consulta dos ganhos. Cada troca
+visita ainda $d(u_j)$ vizinhos. Assim,
+\[
+T_{\mathrm{heur}}(G)=\Theta\!\left(n+m+nR+\sum_{j=1}^{F}d(u_j)\right).
+\]
+Se $C_0$ é o corte guloso, $F\le W-C_0\le\lfloor W/2\rfloor$ e
+$R\le F+1$, pois cada rodada anterior à última contém alguma troca.
+A soma dos graus é limitada por $F\Delta$. Como $\Delta\le n-1$, o
+limite superior é $O(n+m+(F+1)n)\subseteq O(n+m+nW)$.
+Esse é um limite de pior caso, sem alegação de que é justo para toda entrada.
+Nos pesos experimentais, $W\le10m$, dando $O(n+m+nm)$ e $O(n^3)$ para
+grafos densos. Em geral, $W$ pode crescer exponencialmente no comprimento
+binário da entrada, então esse limite é pseudopolinomial. O espaço adicional
+é $O(n)$ além da adjacência.
+
+\textbf{Comparação.} O exato enumera um número exponencial de partições,
+mesmo em grafos esparsos. A heurística tem preparação linear em $n+m$ e
+trabalho dependente das trocas. Com pesos limitados, seu limite superior
+é polinomial. Ela certifica uma razão de aproximação, enquanto o exato
+certifica o valor ótimo quando termina.
+
+\subsection{Validação funcional}
+A validação usa grafos completos unitários de $n=2$ a 12, com ótimo
+$\lfloor n/2\rfloor\lceil n/2\rceil$, e três instâncias bipartidas,
+com ótimo $W$. Em 30 grafos aleatórios pequenos, o exato Gray é conferido
+contra enumeração básica. Com dez sementes em cada um desses 30 grafos,
+a heurística é conferida contra o valor recalculado da partição, $W/2$
+e o ótimo.
+
+A execução de \verb|python testes.py| concluiu os três grupos de testes
+com sucesso. Nos testes aleatórios, o valor retornado por cada algoritmo é
+conferido a partir das arestas originais. Em conjunto, os testes exercitam cortes com ótimo
+conhecido por construção e confrontam o valor incremental de Gray com
+uma enumeração que recalcula o corte integralmente.
+
+\renewcommand{\refname}{Referências}
+\begin{thebibliography}{9}
+\bibitem{gjs} Garey, M. R., Johnson, D. S. e Stockmeyer, L.
+Some simplified NP-complete graph problems.
+\emph{Theoretical Computer Science}, 1(3), 237--267, 1976.
+\href{https://doi.org/10.1016/0304-3975(76)90059-1}{DOI 10.1016/0304-3975(76)90059-1}.
+\end{thebibliography}
+\end{document}

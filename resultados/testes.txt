@@ -1,0 +1,8 @@
+OK  grafo completo K_n
+OK  grafos bipartidos
+OK  exato básico == exato Gray; heurística <= ótimo e >= W/2
+OK  grafos sem arestas e com peso zero
+OK  interrupção do exato devolve corte válido
+Todos os testes passaram.
+Exato Gray: grupos [0, 2] e [1], corte 9
+Guloso + busca local: grupos [0, 2] e [1], corte 9
